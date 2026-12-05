@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Branch & Bound Lab | Integer Programming</title>
+<style>
+:root{--bg:#0b1020;--panel:#131b30;--panel2:#18233c;--line:#2b3957;--text:#edf3ff;--muted:#9eacc8;--cyan:#62d8e8;--purple:#a995ff;--green:#63d6a2;--red:#ff7c88;--amber:#ffc76a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1c2c50 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+header{max-width:1200px;margin:auto;padding:30px 24px 18px;display:flex;justify-content:space-between;gap:20px;align-items:center}
+.eyebrow{color:var(--cyan);font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.1;margin:7px 0 8px;letter-spacing:-.04em}
+header p{color:var(--muted);margin:0;max-width:670px}
+.pill{border:1px solid #38516f;border-radius:99px;padding:8px 13px;color:#b9d7e8;font-size:12px;white-space:nowrap}
+main{max-width:1200px;margin:auto;padding:10px 24px 50px}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:18px;align-items:start}
+.panel{background:linear-gradient(160deg,rgba(24,35,60,.97),rgba(16,24,43,.97));border:1px solid var(--line);border-radius:18px;padding:19px;box-shadow:0 12px 35px #0003}
+.panel h2{font-size:16px;margin:0 0 15px;letter-spacing:.01em}
+.equation{background:#0c1428;border:1px solid #263756;border-radius:12px;padding:13px 14px;margin:10px 0}
+.eq-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.13em;margin-bottom:5px}
+.eq{font-size:17px;font-weight:650;letter-spacing:.01em}
+.eq small{font-size:12px;color:var(--muted);font-weight:500}
+.subtle{color:var(--muted);font-size:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:17px 0}
+.stat{background:#0d162b;border:1px solid #273653;border-radius:12px;padding:10px}
+.stat span{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+.stat strong{font-size:19px;display:block;margin-top:3px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{border:1px solid #3b5275;border-radius:10px;background:#202f4e;color:var(--text);padding:10px 13px;font-weight:700;cursor:pointer;transition:.15s}
+button:hover{filter:brightness(1.2);transform:translateY(-1px)}button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+button.primary{background:var(--cyan);border-color:var(--cyan);color:#071321}
+button.secondary{background:transparent}
+button.reset{border-color:#70414e;color:#ffb2b8;background:#2a1b2a}
+.legend{display:flex;gap:13px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin:13px 0 2px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.tree-wrap{overflow:auto;background:#0c1428;border:1px solid #273653;border-radius:14px;min-height:350px}
+svg{display:block;min-width:620px;width:100%;height:370px}
+.edge{stroke:#526481;stroke-width:2;fill:none}.node rect{fill:#172642;stroke:#5b7396;stroke-width:1.5;rx:11}
+.node text{fill:#edf3ff;font-size:11px;text-anchor:middle}.node .small{fill:#a9bad6;font-size:9px}
+.node.current rect{stroke:var(--cyan);stroke-width:3}.node.integer rect{stroke:var(--green)}.node.infeasible rect,.node.pruned rect{stroke:var(--red);stroke-dasharray:4 3}.node.branch rect{stroke:var(--amber)}
+.edge-label{fill:#a9bad6;font-size:10px;text-anchor:middle}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+#log{max-height:210px;overflow:auto;font-size:12px;color:#c4d0e6}
+.logline{padding:7px 0;border-bottom:1px solid #25334e}.logline b{color:var(--cyan)}
+.detail{min-height:120px;color:#c3d0e6;font-size:13px}
+.detail strong{color:var(--text)}
+.result{border:1px solid #2d6d5c;background:#102b2a;border-radius:12px;padding:13px;margin-top:13px}
+.result h3{margin:0 0 4px;color:var(--green);font-size:13px}.result p{margin:0;font-size:13px}
+footer{max-width:1200px;margin:0 auto;padding:0 24px 30px;color:#72819d;font-size:11px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.lower{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}.pill{white-space:normal}}
+</style>
+</head>
+<body>
+<header>
+ <div><div class="eyebrow">Interactive optimization • Extra credit project</div><h1>Branch &amp; Bound Lab</h1><p>Watch an integer programming problem split into smaller LP relaxations. Step through the search tree, inspect node bounds, and see why branches are kept or pruned.</p></div>
+ <div class="pill">2-variable maximization · Integer programming</div>
+</header>
+<main>
+<div class="grid">
+ <section class="panel">
+  <h2>01 / Problem formulation</h2>
+  <div class="equation"><div class="eq-label">Maximize</div><div class="eq">z = 8x₁ + 11x₂</div></div>
+  <div class="equation"><div class="eq-label">Subject to</div><div class="eq">5x₁ + 7x₂ ≤ 40</div><div class="eq">4x₁ + 2x₂ ≤ 24</div><div class="eq">x₁, x₂ ≥ 0</div><div class="eq">x₁, x₂ ∈ ℤ</div></div>
+  <div class="subtle">The LP relaxation temporarily removes the integer requirement. Branch-and-bound restores it by adding bounds such as x₂ ≤ 5 or x₂ ≥ 6.</div>
+  <h2 style="margin-top:22px">02 / Solver controls</h2>
+  <div class="stats">
+   <div class="stat"><span>Explored</span><strong id="explored">0</strong></div>
+   <div class="stat"><span>Incumbent</span><strong id="incumbent">—</strong></div>
+   <div class="stat"><span>Open nodes</span><strong id="open">1</strong></div>
+  </div>
+  <div class="controls">
+   <button class="primary" id="step">▶ Step</button>
+   <button id="run">Run all</button>
+   <button class="secondary" id="reset">↺ Reset</button>
+  </div>
+  <div class="legend">
+   <span><i class="dot" style="background:var(--cyan)"></i>Current</span>
+   <span><i class="dot" style="background:var(--amber)"></i>Branched</span>
+   <span><i class="dot" style="background:var(--green)"></i>Integer</span>
+   <span><i class="dot" style="background:var(--red)"></i>Pruned / infeasible</span>
+  </div>
+  <div id="result" class="result" hidden><h3>Optimal integer solution found</h3><p id="resultText"></p></div>
+ </section>
+ <section class="panel">
+  <h2>03 / Dynamic search tree <span class="subtle">— select a node to inspect it</span></h2>
+  <div class="tree-wrap"><svg id="tree" viewBox="0 0 760 370" role="img" aria-label="Branch and bound search tree"></svg></div>
+  <div class="subtle" style="margin-top:9px">Each node solves a fresh LP relaxation. The displayed objective bound is an upper bound because this is a maximization problem.</div>
+ </section>
+</div>
+<div class="lower">
+ <section class="panel"><h2>04 / Selected node</h2><div class="detail" id="detail">Select a node in the tree or press <strong>Step</strong> to begin. The root node starts with the original constraints.</div></section>
+ <section class="panel"><h2>05 / Solver activity</h2><div id="log"><div class="logline">Ready. Press <b>Step</b> to solve the root LP relaxation.</div></div></section>
+</div>
+</main>
+<footer>Branch-and-bound logic is implemented in this page using vertex enumeration for 2D LP relaxations. No external optimization library or hardcoded search tree is used.</footer>
+<script>
+const base = [
+ {a:5,b:7,c:40,label:"5x₁ + 7x₂ ≤ 40"},
+ {a:4,b:2,c:24,label:"4x₁ + 2x₂ ≤ 24"},
+ {a:-1,b:0,c:0,label:"x₁ ≥ 0"},
+ {a:0,b:-1,c:0,label:"x₂ ≥ 0"}
+];
+let nodes=[], queue=[], explored=0, incumbent=null, selected=0, finished=false;
+const $=id=>document.getElementById(id);
+function lpSolve(extra){
+ const cons=base.concat(extra);
+ let pts=[];
+ for(let i=0;i<cons.length;i++) for(let j=i+1;j<cons.length;j++){
+  const A=cons[i],B=cons[j],det=A.a*B.b-B.a*A.b;
+  if(Math.abs(det)<1e-9) continue;
+  const x=(A.c*B.b-B.c*A.b)/det, y=(A.a*B.c-B.a* A.c)/det;
+  if(cons.every(q=>q.a*x+q.b*y<=q.c+1e-7)) pts.push({x,y,z:8*x+11*y});
+ }
+ if(!pts.length)return null;
+ pts.sort((a,b)=>b.z-a.z);
+ return pts[0];
+}
+function addLog(msg){const d=document.createElement("div");d.className="logline";d.innerHTML=msg;$("log").prepend(d)}
+function makeNode(parent,branch,extra,depth){
+ const n={id:nodes.length,parent,branch,extra,depth,status:"waiting",solution:null,bound:null,children:[]};
+ nodes.push(n);if(parent!==null)nodes[parent].children.push(n.id);return n;
+}
+function init(){
+ nodes=[];queue=[];explored=0;incumbent=null;selected=0;finished=false;
+ makeNode(null,"Original problem",[],0);queue=[0];
+ $("log").innerHTML='<div class="logline">Ready. Press <b>Step</b> to solve the root LP relaxation.</div>';
+ $("result").hidden=true;$("detail").textContent="Select a node in the tree or press Step to begin.";
+ render();
+}
+function step(){
+ if(finished||queue.length===0)return;
+ const id=queue.shift(),n=nodes[id];selected=id;explored++;
+ const sol=lpSolve(n.extra);n.solution=sol;n.bound=sol?sol.z:null;
+ if(!sol){n.status="infeasible";addLog(`<b>Node ${id}:</b> infeasible LP relaxation → prune.`)}
+ else if(incumbent && sol.z<=incumbent.z+1e-7){n.status="pruned";addLog(`<b>Node ${id}:</b> bound ${sol.z.toFixed(3)} ≤ incumbent ${incumbent.z.toFixed(3)} → prune by bound.`)}
+ else {
+  const fx=Math.abs(sol.x-Math.round(sol.x))<1e-7, fy=Math.abs(sol.y-Math.round(sol.y))<1e-7;
+  if(fx&&fy){
+   n.status="integer";
+   if(!incumbent||sol.z>incumbent.z)incumbent={x:Math.round(sol.x),y:Math.round(sol.y),z:sol.z,node:id};
+   addLog(`<b>Node ${id}:</b> integer solution (${Math.round(sol.x)}, ${Math.round(sol.y)}), z = ${sol.z.toFixed(3)} → update incumbent.`);
+  }else{
+   n.status="branch";
+   // Branch on the first fractional variable; floor/ceiling create disjoint integer cases.
+   const variable=!fx?"x₁":"x₂", value=!fx?sol.x:sol.y, floor=Math.floor(value), ceil=Math.ceil(value);
+   const a=!fx?1:0,b=!fx?0:1;
+   const left={a,b,c:floor,label:`${variable} ≤ ${floor}`};
+   const right={a:-a,b:-b,c:-ceil,label:`${variable} ≥ ${ceil}`};
+   const c1=makeNode(id,`${variable} ≤ ${floor}`,n.extra.concat([left]),n.depth+1);
+   const c2=makeNode(id,`${variable} ≥ ${ceil}`,n.extra.concat([right]),n.depth+1);
+   queue.push(c1.id,c2.id);
+   addLog(`<b>Node ${id}:</b> LP solution is fractional. Branch on ${variable} = ${value.toFixed(3)} into ${variable} ≤ ${floor} and ${variable} ≥ ${ceil}.`);
+  }
+ }
+ if(queue.length===0){finished=true;addLog("<b>Search complete:</b> no unexplored nodes remain.");}
+ render();
+}
+function runAll(){let guard=0;while(!finished&&queue.length&&guard++<100){step()}}
+function render(){
+ $("explored").textContent=explored;$("incumbent").textContent=incumbent?incumbent.z.toFixed(0):"—";$("open").textContent=queue.length;
+ $("step").disabled=finished;$("run").disabled=finished;
+ if(finished&&incumbent){$("result").hidden=false;$("resultText").textContent=`x₁ = ${incumbent.x}, x₂ = ${incumbent.y}; maximum z = ${incumbent.z.toFixed(0)}. ${explored} nodes explored.`}
+ drawTree();showDetail(selected);
+}
+function drawTree(){
+ const svg=$("tree");svg.innerHTML="";
+ const maxDepth=Math.max(0,...nodes.map(n=>n.depth)),width=760,treeHeight=100+maxDepth*125;
+ svg.setAttribute("viewBox",`0 0 760 ${treeHeight}`);svg.style.height=treeHeight+"px";
+ const positions={};
+ function layout(id,left,right){const n=nodes[id],x=(left+right)/2,y=48+n.depth*125;positions[id]={x,y};if(n.children.length===2){layout(n.children[0],left,(left+right)/2);layout(n.children[1],(left+right)/2,right)}}
+ layout(0,35,725);
+ const NS="http://www.w3.org/2000/svg";
+ function el(tag,attrs,parent=svg){const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));parent.appendChild(e);return e}
+ nodes.forEach(n=>{if(n.parent!==null){const p=positions[n.parent],q=positions[n.id];el("path",{d:`M ${p.x} ${p.y+34} L ${q.x} ${q.y-34}`,class:"edge"});el("text",{x:(p.x+q.x)/2+(n.id%2?18:-18),y:(p.y+q.y)/2,class:"edge-label"}).textContent=n.branch}});
+ nodes.forEach(n=>{
+  const p=positions[n.id],g=el("g",{class:`node ${n.status} ${selected===n.id?"current":""}`,transform:`translate(${p.x-59},${p.y-33})`});
+  const r=document.createElementNS(NS,"rect");r.setAttribute("width","118");r.setAttribute("height","66");g.appendChild(r);
+  const lines=[`Node ${n.id}`,n.status==="waiting"?"Not solved":n.solution?`LP: (${n.solution.x.toFixed(2)}, ${n.solution.y.toFixed(2)})`:"No feasible point",n.bound!==null?`UB = ${n.bound.toFixed(2)}`:n.status==="infeasible"?"Infeasible":""];
+  lines.forEach((t,i)=>{const tx=document.createElementNS(NS,"text");tx.setAttribute("x","59");tx.setAttribute("y",i===0?17:i===1?37:53);if(i>0)tx.setAttribute("class","small");tx.textContent=t;g.appendChild(tx)});
+  g.style.cursor="pointer";g.addEventListener("click",()=>{selected=n.id;drawTree();showDetail(n.id)});
+ });
+}
+function showDetail(id){
+ const n=nodes[id];if(!n)return;
+ let html=`<strong>Node ${n.id} — ${n.status.toUpperCase()}</strong><br>Branch condition: ${n.branch}.<br>`;
+ html+="Added constraints: "+(n.extra.length?n.extra.map(c=>c.label).join("; "):"None (original problem)")+".<br>";
+ if(n.solution)html+=`LP relaxation: x₁ = ${n.solution.x.toFixed(4)}, x₂ = ${n.solution.y.toFixed(4)}; upper bound z = ${n.bound.toFixed(4)}.<br>`;
+ else if(n.status==="infeasible")html+="The node has no feasible LP solution, so it cannot contain an integer solution.<br>";
+ if(n.status==="branch")html+="This LP solution is fractional, so the algorithm creates two child subproblems.";
+ if(n.status==="integer")html+="Both variables are integers. This feasible solution becomes the incumbent if it improves the best known value.";
+ if(n.status==="pruned")html+="Its upper bound cannot beat the incumbent, so the entire branch is discarded.";
+ $("detail").innerHTML=html;
+}
+$("step").addEventListener("click",step);$("run").addEventListener("click",runAll);$("reset").addEventListener("click",init);
+init();
+</script>
+</body></html>
